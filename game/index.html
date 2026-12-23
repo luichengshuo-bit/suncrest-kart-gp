@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Suncrest Kart GP · Arcade Racing</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #080c16;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: #f8fafc;
+        }
+
+        #game-container {
+            position: relative;
+            width: 1280px;
+            height: 720px;
+            margin: auto;
+            background: #080c16;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+        }
+
+        #race-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: default;
+        }
+
+        /* --- IN-RACE HUD LAYER --- */
+        #hud-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .hud-card {
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 14px;
+            padding: 12px 18px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+            pointer-events: auto;
+        }
+
+        /* Top-Left: Position, Laps & Timer */
+        #hud-pos-card {
+            position: absolute;
+            top: 18px;
+            left: 20px;
+            display: flex;
+            gap: 14px;
+            align-items: center;
+        }
+
+        .pos-badge {
+            font-size: 32px;
+            font-weight: 900;
+            letter-spacing: -0.5px;
+            color: #ffb703;
+            display: flex;
+            align-items: baseline;
+            gap: 2px;
+            line-height: 1;
+        }
+
+        .pos-badge span {
+            font-size: 13px;
+            color: #94a3b8;
+            font-weight: 600;
+        }
+
+        .race-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            border-left: 2px solid rgba(255, 255, 255, 0.15);
+            padding-left: 12px;
+        }
+
+        #lap-value {
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.8px;
+            color: #38bdf8;
+            text-transform: uppercase;
+        }
+
+        #timer-value {
+            font-size: 16px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: #f8fafc;
+        }
+
+        #track-name {
+            font-size: 10px;
+            font-weight: 700;
+            color: #94a3b8;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+
+        /* Top-Center: Item Slot */
+        #hud-item-slot {
+            position: absolute;
+            top: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 16px;
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 14px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+        }
+
+        .item-icon-box {
+            width: 36px;
+            height: 36px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+
+        .item-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        #item-name {
+            font-size: 12px;
+            font-weight: 800;
+            color: #f8fafc;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+
+        #item-charges {
+            font-size: 10px;
+            font-weight: 700;
+            color: #ffb703;
+        }
+
+        /* Top-Right Controls */
+        #hud-top-right {
+            position: absolute;
+            top: 18px;
+            right: 20px;
+            display: flex;
+            gap: 6px;
+            pointer-events: auto;
+        }
+
+        .control-pill {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 10px;
+            padding: 7px 12px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #f8fafc;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            text-transform: uppercase;
+        }
+
+        .control-pill:hover {
+            background: rgba(30, 41, 59, 0.95);
+            border-color: #38bdf8;
+            transform: translateY(-1px);
+        }
+
+        /* Bottom-Left Controls Hint */
+        #hud-controls-hint {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 10px;
+            padding: 8px 14px;
+            font-size: 11px;
+            color: #94a3b8;
+            font-weight: 600;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        #hud-controls-hint kbd {
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-family: inherit;
+            color: #f8fafc;
+            font-weight: 700;
+        }
+
+        /* Bottom-Right Speedometer & Boost Card */
+        #hud-speed-card {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 220px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .speedometer-box {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+        }
+
+        #speed-value {
+            font-size: 38px;
+            font-weight: 900;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -1px;
+            color: #f8fafc;
+            line-height: 1;
+        }
+
+        .speed-unit {
+            font-size: 11px;
+            font-weight: 800;
+            color: #38bdf8;
+            letter-spacing: 1px;
+        }
+
+        .drift-bar-container {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 6px;
+            overflow: hidden;
+            padding: 1px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        #drift-bar-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #27d7ff, #ffb703, #ff2df7);
+            border-radius: 4px;
+            transition: width 0.08s linear;
+        }
+
+        /* Callout Banner */
+        #callout-banner {
+            position: absolute;
+            top: 92px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 26px;
+            font-weight: 900;
+            letter-spacing: 2px;
+            color: #ffb703;
+            text-shadow: 0 4px 15px rgba(0,0,0,0.7);
+            text-transform: uppercase;
+            transition: opacity 0.2s ease;
+            pointer-events: none;
+            z-index: 12;
+        }
+
+        .callout-hidden { opacity: 0; display: none; }
+        .callout-visible { opacity: 1; display: block; }
+
+        /* --- TITLE OVERLAY --- */
+        #title-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, rgba(15,23,42,0.92) 0%, rgba(8,12,22,0.98) 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            padding: 40px;
+        }
+
+        .title-hero {
+            text-align: center;
+            margin-bottom: 35px;
+        }
+
+        .title-hero h1 {
+            font-size: 54px;
+            font-weight: 900;
+            letter-spacing: -1px;
+            background: linear-gradient(135deg, #f8fafc 20%, #38bdf8 60%, #ffb703 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+
+        .title-hero p {
+            font-size: 16px;
+            color: #94a3b8;
+            max-width: 640px;
+            line-height: 1.5;
+        }
+
+        .track-grid {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 35px;
+        }
+
+        .track-card {
+            width: 300px;
+            background: rgba(30, 41, 59, 0.7);
+            border: 2px solid rgba(255, 255, 255, 0.12);
+            border-radius: 16px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            text-align: left;
+        }
+
+        .track-card:hover {
+            transform: translateY(-5px);
+            border-color: #38bdf8;
+            background: rgba(30, 41, 59, 0.95);
+            box-shadow: 0 15px 30px -10px rgba(56, 189, 248, 0.3);
+        }
+
+        .track-card.selected {
+            border-color: #ffb703;
+            background: rgba(30, 41, 59, 0.95);
+            box-shadow: 0 15px 30px -10px rgba(255, 183, 3, 0.35);
+        }
+
+        .track-card h3 {
+            font-size: 18px;
+            font-weight: 800;
+            color: #f8fafc;
+            margin-bottom: 6px;
+        }
+
+        .track-card p {
+            font-size: 12px;
+            color: #94a3b8;
+            line-height: 1.4;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #ffb703 0%, #f77f00 100%);
+            color: #0f172a;
+            border: none;
+            border-radius: 14px;
+            padding: 16px 48px;
+            font-size: 18px;
+            font-weight: 900;
+            letter-spacing: 1px;
+            cursor: pointer;
+            box-shadow: 0 10px 25px rgba(255, 183, 3, 0.4);
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+        }
+
+        .btn-primary:hover {
+            transform: scale(1.04);
+            box-shadow: 0 15px 30px rgba(255, 183, 3, 0.6);
+        }
+
+        /* --- FINISH OVERLAY --- */
+        #finish-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, rgba(8,12,22,0.82) 0%, rgba(8,12,22,0.38) 50%, rgba(8,12,22,0.0) 80%);
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            padding-left: 42px;
+            z-index: 60;
+        }
+
+        .hidden { display: none !important; }
+
+        .finish-card {
+            width: 440px;
+            background: rgba(15, 23, 42, 0.92);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            padding: 22px 24px;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.7);
+        }
+
+        .finish-header {
+            margin-bottom: 16px;
+            text-align: left;
+        }
+
+        #finish-rank-title {
+            font-size: 28px;
+            font-weight: 900;
+            color: #ffb703;
+            letter-spacing: -0.5px;
+            margin-bottom: 2px;
+        }
+
+        #finish-track-sub {
+            font-size: 12px;
+            color: #94a3b8;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .standings-table {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 16px;
+            max-height: 210px;
+            overflow-y: auto;
+        }
+
+        .standings-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        .standings-row.is-player {
+            background: rgba(255, 183, 3, 0.15);
+            border-color: rgba(255, 183, 3, 0.4);
+            font-weight: 700;
+        }
+
+        .racer-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .racer-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .finish-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+
+        .stat-box {
+            background: rgba(30, 41, 59, 0.6);
+            border-radius: 10px;
+            padding: 8px;
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 10px;
+            color: #94a3b8;
+            font-weight: 700;
+            text-transform: uppercase;
+            margin-bottom: 2px;
+        }
+
+        .stat-val {
+            font-size: 14px;
+            font-weight: 800;
+            color: #f8fafc;
+        }
+
+        .finish-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-secondary {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.1);
+            color: #f8fafc;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            padding: 12px;
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: #38bdf8;
+        }
+
+        /* --- HELP MODAL --- */
+        #help-modal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(8, 12, 22, 0.85);
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 70;
+        }
+
+        .help-card {
+            width: 520px;
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            padding: 28px;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.8);
+        }
+
+        .help-card h2 {
+            font-size: 22px;
+            font-weight: 900;
+            color: #f8fafc;
+            margin-bottom: 16px;
+        }
+
+        .help-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 24px;
+            font-size: 13px;
+            color: #94a3b8;
+            line-height: 1.5;
+        }
+
+        .help-list strong {
+            color: #38bdf8;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <!-- RENDER CANVAS -->
+        <canvas id="race-canvas" width="1280" height="720"></canvas>
+
+        <!-- HUD LAYER -->
+        <div id="hud-layer">
+            <div id="hud-pos-card" class="hud-card">
+                <div class="pos-badge"><span id="pos-value">1st</span><span id="pos-total">/6</span></div>
+                <div class="race-meta">
+                    <span id="lap-value">LAP 1/3</span>
+                    <span id="timer-value">00:00.0</span>
+                    <span id="track-name">Suncrest Bay</span>
+                </div>
+            </div>
+
+            <div id="hud-item-slot">
+                <div class="item-icon-box" id="hud-item-icon">?</div>
+                <div class="item-info">
+                    <span id="item-name">NO ITEM</span>
+                    <span id="item-charges">0 READY</span>
+                </div>
+            </div>
+
+            <div id="callout-banner" class="callout-hidden">READY · GO!</div>
+
+            <div id="hud-top-right">
+                <button class="control-pill" id="btn-tracks">Tracks</button>
+                <button class="control-pill" id="btn-audio">Audio: ON</button>
+                <button class="control-pill" id="btn-help">Help</button>
+                <button class="control-pill" id="btn-restart">Restart</button>
+            </div>
+
+            <div id="hud-controls-hint">
+                <span><kbd>W/S</kbd> Throttle/Brake</span>
+                <span><kbd>A/D</kbd> Steer</span>
+                <span><kbd>SPACE</kbd> Drift</span>
+                <span><kbd>E</kbd> Item</span>
+                <button class="control-pill" id="btn-mouse-steer" style="padding: 4px 8px; font-size: 10px;">Mouse Steer: OFF</button>
+            </div>
+
+            <div id="hud-speed-card" class="hud-card">
+                <div class="speedometer-box">
+                    <span id="speed-value">0</span>
+                    <span class="speed-unit">KM/H</span>
+                </div>
+                <div class="drift-bar-container">
+                    <div id="drift-bar-fill"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TITLE OVERLAY -->
+        <div id="title-overlay">
+            <div class="title-hero">
+                <h1>SUNCREST KART GP</h1>
+                <p>An original arcade 2.5D kart racer featuring 3 scenic circuits, 6 distinct racers, 3-tier drift turbo, discoverable shortcuts, and tactical weapons.</p>
+            </div>
+            <div class="track-grid" id="title-track-grid">
+                <div class="track-card selected" data-track="0">
+                    <h3>Suncrest Bay</h3>
+                    <p>Coastal coastal bay loop with sweeping sea-breeze hairpins and sand-gold shortcuts.</p>
+                </div>
+                <div class="track-card" data-track="1">
+                    <h3>Cinderbend Canyon</h3>
+                    <p>High-altitude terracotta red-rock arches, steep elevation drops, and nitro speed traps.</p>
+                </div>
+                <div class="track-card" data-track="2">
+                    <h3>Lantern Harbor</h3>
+                    <p>Night-lit twilight pagoda harbor circuit with technical chicanes and turbo boost pads.</p>
+                </div>
+            </div>
+            <button class="btn-primary" id="btn-start-race">Start Race</button>
+        </div>
+
+        <!-- FINISH OVERLAY -->
+        <div id="finish-overlay" class="hidden">
+            <div class="finish-card">
+                <div class="finish-header">
+                    <div id="finish-rank-title">1st PLACE!</div>
+                    <div id="finish-track-sub">Suncrest Bay · Final Standings</div>
+                </div>
+                <div id="standings-table" class="standings-table"></div>
+                <div class="finish-stats">
+                    <div class="stat-box">
+                        <div class="stat-label">Best Lap</div>
+                        <div class="stat-val" id="stat-best-lap">00:00.0</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Drift Boosts</div>
+                        <div class="stat-val" id="stat-drifts">0</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Shortcuts</div>
+                        <div class="stat-val" id="stat-shortcuts">0</div>
+                    </div>
+                </div>
+                <div class="finish-buttons">
+                    <button class="btn-secondary" id="btn-next-track">Next Track</button>
+                    <button class="btn-primary" id="btn-race-again" style="flex:1; padding: 12px; font-size: 15px;">Race Again</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- HELP MODAL -->
+        <div id="help-modal" class="hidden">
+            <div class="help-card">
+                <h2>How to Play</h2>
+                <div class="help-list">
+                    <div><strong>Drift & Mini-Turbo:</strong> Hold <kbd>SPACE</kbd> while steering into turns. Sparks change from Blue &rarr; Amber &rarr; Magenta for 3 tiers of explosive turbo boosts upon release!</div>
+                    <div><strong>Item Crates:</strong> Drive through glowing prism item crates marked with <kbd>?</kbd> to roulette tactical powerups (Nitro, Triple Flask, Arc Seeker, Tar Barrel, Aegis Shield). Press <kbd>E</kbd> or <kbd>L-Click</kbd> to use.</div>
+                    <div><strong>Shortcuts:</strong> Look for amber-signed dirt paths branching off the racing line to shave valuable seconds off your lap times.</div>
+                    <div><strong>Controls:</strong> <kbd>W/S</kbd> or <kbd>&uarr;/&darr;</kbd> to accelerate/brake, <kbd>A/D</kbd> or <kbd>&larr;/&rarr;</kbd> to steer, <kbd>SPACE</kbd> to drift, <kbd>E</kbd> for items, or toggle Mouse Steering.</div>
+                </div>
+                <button class="btn-primary" id="btn-close-help" style="width: 100%; padding: 12px; font-size: 15px;">Got It!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT INCLUDES -->
+    <script src="src/trackData.js"></script>
+    <script src="src/itemSystem.js"></script>
+    <script src="src/kartPhysics.js"></script>
+    <script src="src/aiDrivers.js"></script>
+    <script src="src/audioEngine.js"></script>
+    <script src="src/trackRenderer.js"></script>
+    <script src="src/hudController.js"></script>
+    <script src="src/raceController.js"></script>
+</body>
+</html>
